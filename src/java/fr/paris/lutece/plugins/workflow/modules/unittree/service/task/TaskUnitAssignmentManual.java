@@ -74,6 +74,12 @@ public class TaskUnitAssignmentManual extends AbstractTaskUnitAssignment
     {
         String strUnitSelectionId = request.getParameter( PARAMETER_UNIT_SELECTION_ID );
 
+        // only a selection of the configuration of the task, the ones its form offers
+        if ( strUnitSelectionId == null || !getConfig( ).getUnitSelections( ).contains( strUnitSelectionId ) )
+        {
+            return null;
+        }
+
         return UnitSelectionService.getInstance( ).find( strUnitSelectionId );
     }
 

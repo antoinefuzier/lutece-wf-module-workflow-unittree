@@ -140,7 +140,44 @@ public class UnitSelectionFromAll implements IUnitSelection
             throw new AssignmentNotPossibleException( "The unit id is not correct" );
         }
 
+        // assigning up: only a unit the form offers, an ancestor of the unit the resource is assigned to
+        TaskUnitAssignmentConfig assignmentconfig = _taskConfigService.findByPrimaryKey( task.getId( ) );
+
+        if ( assignmentconfig != null && UnitAssignmentType.ASSIGN_UP.getAssignmentTypeCode( ).equals( assignmentconfig.getAssignmentType( ) )
+                && getListParentUnits( nIdResource, strResourceType ).stream( ).noneMatch( unit -> unit.getIdUnit( ) == nIdUnit ) )
+        {
+            throw new AssignmentNotPossibleException( "The unit " + nIdUnit + " is not a parent of the unit of the resource" );
+        }
+
         return nIdUnit;
+    }
+
+    /**
+     * Get the units parent list
+     * 
+     * @param nIdResource The resource identifier
+     * @param strResourceType The resource type
+     * 
+     * @return units parent list
+     */
+    private List<Unit> getListParentUnits( int nIdResource, String strResourceType )
+    {
+        List<Unit> listUnits = new ArrayList<>( );
+        UnitAssignment currentUnitAssignment = UnitAssignmentService.findCurrentAssignment( nIdResource, strResourceType );
+
+        if ( currentUnitAssignment != null && currentUnitAssignment.getAssignedUnit( ) != null )
+        {
+    	    Unit currentUnit = currentUnitAssignment.getAssignedUnit( );
+    	    listUnits = _unitService.getListParentUnits( currentUnit );
+    		
+    	    // remove the unit itselft which is already included
+    	    if ( CollectionUtils.isNotEmpty( listUnits ) )
+            {
+    		    listUnits.remove( currentUnit );
+            }
+    	}
+    	
+        return listUnits;
     }
 
     /**
@@ -214,33 +251,6 @@ public class UnitSelectionFromAll implements IUnitSelection
             return template.getHtml( );
         }
 
-        /**
-         * Get the units parent list
-         * 
-         * @param nIdResource The resource identifier
-         * @param strResourceType The resource type
-         * 
-         * @return units parent list
-         */
-        private List<Unit> getListParentUnits( int nIdResource, String strResourceType )
-        {
-            List<Unit> listUnits = new ArrayList<>( );
-            UnitAssignment currentUnitAssignment = UnitAssignmentService.findCurrentAssignment( nIdResource, strResourceType );
-
-            if ( currentUnitAssignment != null && currentUnitAssignment.getAssignedUnit( ) != null )
-            {
-        	    Unit currentUnit = currentUnitAssignment.getAssignedUnit( );
-        	    listUnits = _unitService.getListParentUnits( currentUnit );
-        		
-        	    // remove the unit itselft which is already included
-        	    if ( CollectionUtils.isNotEmpty( listUnits ) )
-                {
-        		    listUnits.remove( currentUnit );
-                }
-        	}
-        	
-            return listUnits;
-        }
     }
 
 }
