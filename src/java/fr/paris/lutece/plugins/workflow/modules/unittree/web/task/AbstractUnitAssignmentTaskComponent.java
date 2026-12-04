@@ -49,8 +49,12 @@ import fr.paris.lutece.plugins.unittree.service.selection.IUnitSelection;
 import fr.paris.lutece.plugins.workflow.modules.unittree.business.assignment.task.config.TaskUnitAssignmentConfig;
 import fr.paris.lutece.plugins.workflow.modules.unittree.service.task.selection.UnitSelectionService;
 import fr.paris.lutece.plugins.workflowcore.service.task.ITask;
+import fr.paris.lutece.portal.service.message.AdminMessage;
+import fr.paris.lutece.portal.service.message.AdminMessageService;
 import fr.paris.lutece.portal.service.template.AppTemplateService;
+import fr.paris.lutece.portal.service.template.HtmlMarkup;
 import fr.paris.lutece.util.html.HtmlTemplate;
+import freemarker.core.TemplateHTMLOutputModel;
 
 /**
  * This class is an abstract task component for the task to assign a resource to a unit
@@ -72,6 +76,9 @@ public abstract class AbstractUnitAssignmentTaskComponent extends AbstractUnittr
     private static final String PARAMETER_APPLY = "apply";
     private static final String PARAMETER_UNIT_SELECTION_ID_TO_ADD = "unit_selection_id_to_add";
     private static final String PARAMETER_ASSIGNMENT_TYPE = "assignment_type";
+
+    // Messages
+    private static final String MESSAGE_MANDATORY_ASSIGNMENT_TYPE = "module.workflow.unittree.task_unit_assignment.config.message.assignmentTypeMandatory";
 
     // Other contants
     private static final String BUTTON_ADD_UNIT_SELECTION = "addUnitSelection";
@@ -113,7 +120,8 @@ public abstract class AbstractUnitAssignmentTaskComponent extends AbstractUnittr
         Map<String, Object> model = new HashMap<>( );
         model.put( MARK_ASSIGNMENT_TYPE_LIST, UnitAssignmentType.values( ) );
         model.put( MARK_CONFIGURED_ASSIGNMENT_TYPE, config.getAssignmentType( ) );
-        model.put( MARK_UNIT_SELECTION_HTML, strUnitSelectionHtml );
+        // the unit selection form is HTML rendered by getUnitSelectionForm (LUT-33153)
+        model.put( MARK_UNIT_SELECTION_HTML, HtmlMarkup.of( strUnitSelectionHtml ) );
         model.put( MARK_CONFIGURED_UNIT_SELECTION_LIST, listProcessedUnitSelectionConfiguration );
 
         HtmlTemplate template = AppTemplateService.getTemplate( TEMPLATE_CONFIG, locale, model );
@@ -127,8 +135,16 @@ public abstract class AbstractUnitAssignmentTaskComponent extends AbstractUnittr
     @Override
     public String doSaveConfig( HttpServletRequest request, Locale locale, ITask task )
     {
+        String strAssignmentType = request.getParameter( PARAMETER_ASSIGNMENT_TYPE );
+
+        // The task can not assign a resource without assignment type
+        if ( UnitAssignmentType.findByCode( strAssignmentType ) == null )
+        {
+            return AdminMessageService.getMessageUrl( request, MESSAGE_MANDATORY_ASSIGNMENT_TYPE, AdminMessage.TYPE_STOP );
+        }
+
         TaskUnitAssignmentConfig config = findConfig( task );
-        config.setAssignmentType( request.getParameter( PARAMETER_ASSIGNMENT_TYPE ) );
+        config.setAssignmentType( strAssignmentType );
 
         String strAction = request.getParameter( PARAMETER_APPLY );
 
@@ -216,10 +232,23 @@ public abstract class AbstractUnitAssignmentTaskComponent extends AbstractUnittr
      */
     private void addUnitSelection( String strId, TaskUnitAssignmentConfig config )
     {
-        if ( !StringUtils.isEmpty( strId ) )
+        // A unit selection is configured once (its configuration is stored by task)
+        if ( !StringUtils.isEmpty( strId ) && !config.getUnitSelections( ).contains( strId ) && canAddUnitSelection( config ) )
         {
             config.getUnitSelections( ).add( strId );
         }
+    }
+
+    /**
+     * Tells if a unit selection can be added to the specified configuration
+     * 
+     * @param config
+     *            the configuration
+     * @return {@code true} if a unit selection can be added, {@code false} otherwise
+     */
+    protected boolean canAddUnitSelection( TaskUnitAssignmentConfig config )
+    {
+        return true;
     }
 
     /**
@@ -253,7 +282,9 @@ public abstract class AbstractUnitAssignmentTaskComponent extends AbstractUnittr
      * This class represents a unit selection with a processed form.
      * </p>
      * <p>
-     * The form can be the configuration form or the task form. It has been processed by Freemarker.
+     * The form can be the configuration form or the task form. It has been processed by Freemarker: it is kept as HTML markup, so
+     * the template that lists the unit selections writes it as is under auto-escaping (LUT-33153). Markup is not
+     * serializable: an instance is built with the model, never kept in the session.
      * </p>
      *
      */
@@ -261,7 +292,7 @@ public abstract class AbstractUnitAssignmentTaskComponent extends AbstractUnittr
     {
         private final String _strId;
         private final String _strTitle;
-        private final String _strHtmlForm;
+        private final TemplateHTMLOutputModel _htmlForm;
 
         /**
          * Constructor
@@ -277,7 +308,7 @@ public abstract class AbstractUnitAssignmentTaskComponent extends AbstractUnittr
         {
             _strId = strId;
             _strTitle = strTitle;
-            _strHtmlForm = strHtmlForm;
+            _htmlForm = HtmlMarkup.of( strHtmlForm );
         }
 
         /**
@@ -303,11 +334,11 @@ public abstract class AbstractUnitAssignmentTaskComponent extends AbstractUnittr
         /**
          * Gives the HTML form
          * 
-         * @return the HTML Form
+         * @return the HTML Form, as markup
          */
-        public String getHtmlForm( )
+        public TemplateHTMLOutputModel getHtmlForm( )
         {
-            return _strHtmlForm;
+            return _htmlForm;
         }
     }
 

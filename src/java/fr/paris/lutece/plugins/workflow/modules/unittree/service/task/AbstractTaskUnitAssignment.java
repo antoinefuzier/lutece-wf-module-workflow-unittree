@@ -125,6 +125,12 @@ public abstract class AbstractTaskUnitAssignment extends SimpleTask
                 TaskUnitAssignmentConfig config = getConfig( );
                 UnitAssignmentType unitAssignmentType = UnitAssignmentType.findByCode( config.getAssignmentType( ) );
 
+                if ( unitAssignmentType == null )
+                {
+                    // Task saved before the assignment type was mandatory: the task configuration must be saved again with a type
+                    throw new AppException( "The assignment type of the task " + getId( ) + " is not configured" );
+                }
+
                 UnitAssignment unitAssignment = createUnitAssignment( resourceHistory.getIdResource( ), resourceHistory.getResourceType( ), unitAssignmentType,
                         unitAssignor, unitAssigned );
                 manageUnitAssignments( listUnitAssignment, unitAssignment );
@@ -260,7 +266,7 @@ public abstract class AbstractTaskUnitAssignment extends SimpleTask
         deactivateUnitAssignments( listUnitAssignmentToDeactivate );
         if ( CollectionUtils.isNotEmpty( listUnitAssignmentToDeactivate ) )
         {
-        	_changeUnitEvent.fire( new ChangeUnitEvent( listUnitAssignmentToDeactivate ) );
+        	_changeUnitEvent.fire( new ChangeUnitEvent( listUnitAssignmentToDeactivate, unitAssignmentNew ) );
         }
 
         // ASSIGN DOWN are not recorded
@@ -378,8 +384,7 @@ public abstract class AbstractTaskUnitAssignment extends SimpleTask
     @Override
     public void doRemoveTaskInformation( int nIdHistory )
     {
-        ResourceHistory history = _resourceHistoryService.findByPrimaryKey( nIdHistory );
-        TaskInformationHome.delete( history.getIdResource( ), getId( ) );
+        TaskInformationHome.delete( nIdHistory, getId( ) );
     }
 
     /**
